@@ -2426,6 +2426,19 @@ a.kayit:hover .kayit__ozet {
   margin-top: 2rem;
 }
 
+/* Ana başlığı olmayan yazılarda (bildiri, tez) alt başlıklar sıra atlamasın
+   diye H2 yazılır; görünüşleri H3 ile aynı kalır. */
+.makale h2.h3-boyutu {
+  font-size: var(--fs-lg);
+  margin-top: 2rem;
+  letter-spacing: normal;
+}
+
+.makale-ilgili {
+  padding-top: 1.35rem;
+  border-top: 1px solid var(--line, rgba(0, 0, 0, 0.12));
+}
+
 .makale p {
   color: var(--ink-2);
 }

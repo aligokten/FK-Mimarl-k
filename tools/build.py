@@ -21,6 +21,8 @@ proje-<slug>.html sayfaları ve sitemap.xml yeniden üretilir.
 
 from __future__ import annotations
 
+import datetime
+import hashlib
 import html
 import json
 import os
@@ -115,6 +117,53 @@ def medya_listesi(p):
         if adres:
             sonuc.append({"adres": adres, "video": video})
     return sonuc
+
+
+MARKA = "Fatma Kocaova Mimarlık"
+
+
+def sayfa_basligi(cekirdek, sinir=62):
+    """<title> metni. Arama sonuçlarında ~60 karakterden sonrası kesildiği
+    için marka eki, sığdığı kadar uzun yazılır."""
+    if len(cekirdek + f" — {MARKA}") <= sinir:
+        return cekirdek + f" — {MARKA}"
+    if len(cekirdek + " — Fatma Kocaova") <= sinir + 8:
+        return cekirdek + " — Fatma Kocaova"
+    return cekirdek
+
+
+PROJE_TUR_EKI = {"Restorasyon": "Restorasyonu", "Rölöve": "Rölövesi",
+                 "3D Görsel ve Animasyon": "3B Görselleştirme",
+                 "Mimari Proje": "Mimari Projesi"}
+ILLER = ("İzmir", "İstanbul", "Ankara", "Aydın", "Çanakkale", "Manisa", "Muğla")
+
+
+def proje_sayfa_basligi(p):
+    """Ör. "Alsancak Konutu Restorasyonu, İzmir". Panelde ayrı alan yoktur;
+    JSON'a elle "kisaBaslik" yazılırsa o kullanılır."""
+    if (p.get("kisaBaslik") or "").strip():
+        return sayfa_basligi(p["kisaBaslik"].strip())
+    parcalar = [x.strip() for x in str(p.get("yer", "")).split("·") if x.strip()]
+    il = next((x for x in parcalar if x in ILLER), parcalar[0] if parcalar else "")
+    ek = PROJE_TUR_EKI.get(p.get("tur", ""), "")
+    cekirdek = f"{p['baslik']} {ek}".strip() + (f", {il}" if il else "")
+    return sayfa_basligi(cekirdek)
+
+
+def gorsel_alti(p, g, i):
+    """Proje görselinin alt metni: data/gorsel-aciklamalari.json'da Drive
+    kimliğine göre yazılmışsa o, yoksa "Proje adı — görsel n"."""
+    global _GORSEL_ACIKLAMALARI
+    if _GORSEL_ACIKLAMALARI is None:
+        try:
+            _GORSEL_ACIKLAMALARI = veri("gorsel-aciklamalari")
+        except FileNotFoundError:
+            _GORSEL_ACIKLAMALARI = {}
+    metin = _GORSEL_ACIKLAMALARI.get(drive_kimligi(g["adres"]) or "", "").strip()
+    return metin or f"{p['baslik']} — görsel {i}"
+
+
+_GORSEL_ACIKLAMALARI = None
 
 
 def slugla(metin):
@@ -543,9 +592,10 @@ def parca_proje_verisi(projeler):
                     "adres": gorsel_adresi(g["adres"], 1600),
                     "seti": gorsel_seti(g["adres"]),
                     "video": g["video"],
+                    "alt": gorsel_alti(p, g, n),
                     **({"videoAdres": drive_onizleme_adresi(g["adres"])} if g["video"] else {}),
                 }
-                for g in medya_listesi(p)
+                for n, g in enumerate(medya_listesi(p), 1)
             ],
         })
     govde = json.dumps(sade, ensure_ascii=False, indent=1)
@@ -581,7 +631,7 @@ def parca_blog_kartlari(blog):
               <span class="yazi-karti__daha">Oku +</span>
             </span>
             <span class="yazi-karti__kategori">{kacis(y['kategori'])}</span>
-            <h3 class="yazi-karti__baslik">{kacis(y['baslik'])}</h3>
+            <h3 class="yazi-karti__baslik"{(' lang="' + kacis(y["dil"]) + '"') if y.get("dil") else ""}>{kacis(y['baslik'])}</h3>
           </a>
         </li>""")
     return "\n".join(parcalar) + "\n"
@@ -726,7 +776,7 @@ def parca_blog_listesi(blog):
           <p class="kayit__tarih">{kacis(y['ay'])} {kacis(y['yil'])}</p>
           <p class="kayit__tur">{kacis(y['kategori'])}</p>
           <div>
-            <h2 class="kayit__baslik">{kacis(y['baslik'])}</h2>
+            <h2 class="kayit__baslik"{(' lang="' + kacis(y["dil"]) + '"') if y.get("dil") else ""}>{kacis(y['baslik'])}</h2>
             <p class="kayit__ozet">{kacis(y['ozet'])}</p>
           </div>
           <p class="kayit__yer">{kacis(y.get('sure', ''))}</p>
@@ -737,19 +787,25 @@ def parca_blog_listesi(blog):
 
 def bloklari_ciz(bloklar):
     cikti = []
+    # Yazıda ana başlık (H2) yoksa alt başlıklar H1'in hemen altına düşer;
+    # sıra atlanmasın diye H2 olarak yazılır, görünüşleri aynı kalır.
+    ana_baslik_var = any(b.get("tip") == "baslik" for b in bloklar)
     for b in bloklar:
         tip = b.get("tip", "p")
         metin = b.get("metin", "")
+        dil = f' lang="{kacis(b["dil"])}"' if b.get("dil") else ""
         if tip == "baslik":
-            cikti.append(f"        <h2>{kacis(metin)}</h2>")
+            cikti.append(f"        <h2{dil}>{kacis(metin)}</h2>")
+        elif tip == "altbaslik" and not ana_baslik_var:
+            cikti.append(f'        <h2 class="h3-boyutu"{dil}>{kacis(metin)}</h2>')
         elif tip == "altbaslik":
-            cikti.append(f"        <h3>{kacis(metin)}</h3>")
+            cikti.append(f"        <h3{dil}>{kacis(metin)}</h3>")
         elif tip == "alinti":
             cikti.append(f"        <blockquote>{kacis(metin)}</blockquote>")
         elif tip == "liste":
             ogeler = "\n".join(f"          <li>{kacis(x.strip())}</li>"
                                for x in metin.split("\n") if x.strip())
-            cikti.append(f"        <ul>\n{ogeler}\n        </ul>")
+            cikti.append(f"        <ul{dil}>\n{ogeler}\n        </ul>")
         else:
             # Boş satır yeni paragraf açar. Tek satır sonları birleştirilir:
             # metinler çoğu zaman PDF'ten sabit genişlikte sarılmış hâlde
@@ -759,7 +815,7 @@ def bloklari_ciz(bloklar):
             for parca in re.split(r"\n\s*\n", metin):
                 satir = " ".join(x.strip() for x in parca.split("\n") if x.strip())
                 if satir:
-                    cikti.append(f"        <p>{kacis(satir)}</p>")
+                    cikti.append(f"        <p{dil}>{kacis(satir)}</p>")
     return "\n\n".join(cikti)
 
 
@@ -854,7 +910,7 @@ def blog_etiketi(y):
         "description": y.get("ozet", ""),
         "url": adres,
         "mainEntityOfPage": adres,
-        "inLanguage": "tr",
+        "inLanguage": y.get("dil") or "tr",
         "image": f"{ALAN_ADI}/assets/img/paylasim.jpg",
         "author": {
             "@type": "Person",
@@ -888,17 +944,35 @@ def blog_etiketi(y):
             f'\n  <script type="application/ld+json">\n{j(kirinti)}\n  </script>\n')
 
 
+def parca_ilgili_yazilar(y):
+    """Yazının sonunda "İlgili yazı" bağlantıları (JSON'da "ilgili": [slug])."""
+    yazilar = {x["slug"]: x for x in (_BLOG or []) if x.get("yayinda", True)}
+    bag = [yazilar[s] for s in (y.get("ilgili") or []) if s in yazilar]
+    if not bag:
+        return ""
+    ogeler = " · ".join(
+        f'<a class="link-underline" href="blog-{kacis(x["slug"])}.html"'
+        + (f' lang="{kacis(x["dil"])}"' if x.get("dil") else "")
+        + f'>{kacis(x["baslik"])}</a>' for x in bag)
+    etiket = "İlgili yazı" if len(bag) == 1 else "İlgili yazılar"
+    return f'\n        <p class="makale-ilgili">{etiket}: {ogeler}</p>\n'
+
+
+_BLOG = None
+
+
 def blog_sayfasi(y, kalip):
+    dil = f' lang="{kacis(y["dil"])}"' if y.get("dil") else ""
     govde = f"""
   <section class="page-hero">
     <div class="container">
       <span class="eyebrow eyebrow--invert">{kacis(y['kategori'])}</span>
-      <h1 class="page-hero__title">{kacis(y['baslik'])}</h1>
+      <h1 class="page-hero__title"{dil}>{kacis(y['baslik'])}</h1>
       <p class="page-hero__text">{kacis(y['ozet'])}</p>
       <ol class="breadcrumb">
         <li><a href="index.html">Anasayfa</a></li>
         <li><a href="blog.html">Blog</a></li>
-        <li aria-current="page">{kacis(y['baslik'])}</li>
+        <li aria-current="page"{dil}>{kacis(y['baslik'])}</li>
       </ol>
     </div>
   </section>
@@ -916,7 +990,7 @@ def blog_sayfasi(y, kalip):
 {parca_pdf_dugmesi(y)}
 
 {bloklari_ciz(y.get('bloklar', []))}
-
+{parca_ilgili_yazilar(y)}
       </article>
 
       <nav class="pager" aria-label="Yazı gezinmesi" style="margin-top:clamp(2.5rem,5vw,4rem)">
@@ -928,6 +1002,7 @@ def blog_sayfasi(y, kalip):
 {parca_pdf_modali(y)}
 {blog_etiketi(y)}"""
     s = kalip
+    s = s.replace("@@SAYFA_BASLIGI@@", kacis(sayfa_basligi((y.get("kisaBaslik") or y["baslik"]).strip())))
     s = s.replace("@@BASLIK@@", kacis(y["baslik"]))
     s = s.replace("@@ACIKLAMA@@", kacis(y["ozet"]))
     s = s.replace("@@SLUG@@", kacis(y["slug"]))
@@ -997,12 +1072,36 @@ def parca_proje_sayfa_galerisi(p):
         yukleme = "eager" if i == 1 else "lazy"
         ogeler.append(f"""        <figure>
           <img src="{kacis(gorsel_adresi(g['adres'], 1600))}"{ek}
-               alt="{kacis(p['baslik'])} — görsel {i}" loading="{yukleme}" decoding="async">
+               alt="{kacis(gorsel_alti(p, g, i))}" loading="{yukleme}" decoding="async">
         </figure>""")
     if not ogeler:
         return ""
     return ('\n      <div class="proje-sayfa__galeri" data-reveal>\n'
             + "\n".join(ogeler) + "\n      </div>\n")
+
+
+def proje_kunyesi(p, adres):
+    """Proje sayfasının künyesi (schema.org CreativeWork). Bilgiler yalnızca
+    sayfada görünenlerden alınır."""
+    gorseller = [gorsel_adresi(g["adres"], 1600) for g in medya_listesi(p) if not g["video"]]
+    kunye = {
+        "@context": "https://schema.org",
+        "@type": "CreativeWork",
+        "name": p["baslik"],
+        "description": proje_ozeti(p),
+        "url": adres,
+        "inLanguage": "tr",
+        "genre": p.get("tur", ""),
+        "creator": {"@type": "Organization", "name": MARKA, "url": f"{ALAN_ADI}/"},
+    }
+    if str(p.get("yil", "")).strip():
+        kunye["dateCreated"] = str(p["yil"]).strip()
+    if str(p.get("yer", "")).strip():
+        kunye["locationCreated"] = {"@type": "Place",
+                                    "name": ", ".join(x.strip() for x in p["yer"].split("·"))}
+    if gorseller:
+        kunye["image"] = gorseller[:5]
+    return json.dumps(kunye, ensure_ascii=False, indent=1).replace("</", "<\\/")
 
 
 def proje_sayfasi(p, slug, kalip):
@@ -1061,8 +1160,12 @@ def proje_sayfasi(p, slug, kalip):
   <script type="application/ld+json">
 {kirinti}
   </script>
+  <script type="application/ld+json">
+{proje_kunyesi(p, adres)}
+  </script>
 """
     s = kalip
+    s = s.replace("@@SAYFA_BASLIGI@@", kacis(proje_sayfa_basligi(p)))
     s = s.replace("@@BASLIK@@", kacis(p["baslik"]))
     s = s.replace("@@ACIKLAMA@@", kacis(proje_ozeti(p)))
     s = s.replace("@@SLUG@@", kacis(slug))
@@ -1080,6 +1183,8 @@ def uret():
     projeler = yila_gore_sirala(veri("projeler"))
     haberler = veri("haberler")
     blog = veri("blog")
+    global _BLOG
+    _BLOG = blog
 
     bolgeler = {
         "footer-liste": parca_footer_liste(s),
@@ -1198,12 +1303,41 @@ def uret():
     adresler += ["haberler.html", "blog.html"]
     adresler += [f"blog-{y['slug']}.html" for y in yazilar]
     adresler.append("iletisim.html")
+    # lastmod: her sayfanın içeriği değiştiğinde o günün tarihi yazılır.
+    # Sayfaların içerik özeti ve son değişiklik tarihi tools/sayfa-tarihleri.json'da
+    # tutulur; içerik aynı kaldıkça tarih de aynı kalır.
+    tarih_yolu = os.path.join(KOK, "tools", "sayfa-tarihleri.json")
+    try:
+        with open(tarih_yolu, encoding="utf-8") as f:
+            tarihler = json.load(f)
+    except (FileNotFoundError, ValueError):
+        tarihler = {}
+    bugun = datetime.date.today().isoformat()
+    yeni_tarihler = {}
+    for a in adresler:
+        dosya = os.path.join(KOK, a or "index.html")
+        try:
+            with open(dosya, "rb") as f:
+                ozet = hashlib.sha1(f.read()).hexdigest()
+        except FileNotFoundError:
+            continue
+        eski = tarihler.get(a or "index.html") or {}
+        yeni_tarihler[a or "index.html"] = (eski if eski.get("ozet") == ozet
+                                            else {"ozet": ozet, "tarih": bugun})
+    yeni_tarih_metni = json.dumps(yeni_tarihler, ensure_ascii=False, indent=1) + "\n"
+    if not os.path.exists(tarih_yolu) or open(tarih_yolu, encoding="utf-8").read() != yeni_tarih_metni:
+        with open(tarih_yolu, "w", encoding="utf-8") as f:
+            f.write(yeni_tarih_metni)
+        degisen.append("tools/sayfa-tarihleri.json")
+
     satirlar = ['<?xml version="1.0" encoding="UTF-8"?>',
                 '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for a in adresler:
         oncelik = "1.0" if a == "" else ("0.9" if a in ("projeler.html", "hizmetler.html") else "0.7")
-        satirlar += ["  <url>", f"    <loc>{ALAN_ADI}/{a}</loc>",
-                     "    <changefreq>monthly</changefreq>",
+        satirlar += ["  <url>", f"    <loc>{ALAN_ADI}/{a}</loc>"]
+        if (a or "index.html") in yeni_tarihler:
+            satirlar.append(f"    <lastmod>{yeni_tarihler[a or 'index.html']['tarih']}</lastmod>")
+        satirlar += ["    <changefreq>monthly</changefreq>",
                      f"    <priority>{oncelik}</priority>", "  </url>"]
     satirlar.append("</urlset>")
     yeni_sitemap = "\n".join(satirlar) + "\n"

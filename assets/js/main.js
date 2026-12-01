@@ -645,7 +645,7 @@
             im.srcset = g.seti;
             im.sizes = "(min-width: 900px) 62vw, 100vw";
           }
-          im.alt = p.baslik ? p.baslik + " — görsel " + (i + 1) : "";
+          im.alt = g.alt || (p.baslik ? p.baslik + " — görsel " + (i + 1) : "");
           im.loading = i === 0 ? "eager" : "lazy";
           im.decoding = "async";
           kap.appendChild(im);
