@@ -514,6 +514,18 @@
         "metin": "Her müdahale aynı süreçten geçmez. Çatı onarımı, dış cephe boyası, doğramaların yenilenmesi ve derz onarımı gibi yapının özgün niteliğini değiştirmeyen işler basit bakım ve onarım kapsamında değerlendirilir. Bu başvurular yapının bulunduğu yerde yetkili Koruma Uygulama ve Denetim Bürosuna (KUDEB), KUDEB bulunmayan yerlerde koruma bölge kurulu müdürlüğüne yapılır ve uygulama yerinde denetlenir."
       },
       {
+        "tip": "altbaslik",
+        "metin": "Basit onarım başvurusunda istenen evraklar"
+      },
+      {
+        "tip": "liste",
+        "metin": "Başvuru dilekçesi (kimlik ve adres bilgileriyle)\nGüncel mülkiyet durum belgesi (tapu kaydı)\nYapılmak istenen onarımların maddeler hâlinde listesi\nYapının yasal durumuna ilişkin belge (tescilsiz yapılar için)\nVekaletname (başvuruyu mal sahibi adına başkası yapıyorsa)"
+      },
+      {
+        "tip": "p",
+        "metin": "Yapının mevcut durumunu gösteren uzman raporu ve fotoğraflar başvurudan sonra KUDEB uzmanlarınca hazırlanır. İzmir'de Konak dışındaki ilçelerde bu görevi İzmir Büyükşehir Belediyesi KUDEB yürütür."
+      },
+      {
         "tip": "p",
         "metin": "Taşıyıcı sisteme, plan şemasına, cepheye ya da işleve dokunan her iş ise restorasyon projesi gerektirir ve koruma bölge kurulunda görüşülür. Basit onarım sırasında yapının kapsamlı bir restorasyona ihtiyaç duyduğu anlaşılırsa çalışma durdurulur ve dosya kurula taşınır. Bu nedenle kapsamı baştan doğru belirlemek, sürecin en kritik adımıdır."
       },
