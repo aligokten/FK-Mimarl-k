@@ -1030,6 +1030,19 @@ def proje_sluglari(projeler):
     return sonuc
 
 
+KUNYE_SATIRI = re.compile(r"^[^:.\n]{2,45}:\s+\S")
+
+
+def proje_metni_ve_kunye(p):
+    """Metnin sonundaki "Etiket: değer" satırları (ör. "İş birliği: Ozan
+    Küçük") künye olarak ayrılır; geri kalanı paragraflardır."""
+    satirlar = proje_paragraflari(p)
+    kunye = []
+    while satirlar and KUNYE_SATIRI.match(satirlar[-1]):
+        kunye.insert(0, satirlar.pop())
+    return satirlar, kunye
+
+
 def proje_paragraflari(p):
     """Proje metni panelde satır satır yazılıyor; her satır bir paragraftır
     (modal da metni bu satırlarla gösterir)."""
@@ -1105,7 +1118,11 @@ def proje_kunyesi(p, adres):
 
 
 def proje_sayfasi(p, slug, kalip):
-    paragraflar = "\n".join(f"        <p>{kacis(x)}</p>" for x in proje_paragraflari(p))
+    metin_satirlari, kunye_satirlari = proje_metni_ve_kunye(p)
+    paragraflar = "\n".join(f"        <p>{kacis(x)}</p>" for x in metin_satirlari)
+    if kunye_satirlari:
+        paragraflar += ('\n        <p class="proje-kunye">'
+                        + "<br>".join(kacis(x) for x in kunye_satirlari) + "</p>")
     adres = f"{ALAN_ADI}/proje-{slug}.html"
     kirinti = json.dumps({
         "@context": "https://schema.org",

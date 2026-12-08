@@ -3391,3 +3391,12 @@ body.hero-gorunur .to-top {
     color: #000;
   }
 }
+
+/* Proje sayfasının sonundaki künye (ör. "Ölçüm ve proje: …", "İş birliği: …") */
+.makale .proje-kunye {
+  margin-top: 1.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line, rgba(0, 0, 0, 0.12));
+  font-size: 0.9em;
+  color: var(--muted);
+}

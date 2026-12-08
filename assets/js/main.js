@@ -607,7 +607,19 @@
       modal.querySelector("[data-modal-meta]").textContent =
         [p.yil, p.tur].filter(Boolean).join(" · ");
       modal.querySelector("[data-modal-yer]").textContent = p.yer || "";
-      modal.querySelector("[data-modal-metin]").textContent = p.metin || "";
+      // Metnin sonundaki "Etiket: değer" satırları künye olarak alt alta yazılır.
+      var metinKutusu = modal.querySelector("[data-modal-metin]");
+      var satirlar = String(p.metin || "").split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
+      var kunye = [];
+      while (satirlar.length && /^[^:.\n]{2,45}:\s+\S/.test(satirlar[satirlar.length - 1])) {
+        kunye.unshift(satirlar.pop());
+      }
+      metinKutusu.textContent = satirlar.join(" ");
+      kunye.forEach(function (s, i) {
+        metinKutusu.appendChild(document.createElement("br"));
+        if (i === 0 && satirlar.length) metinKutusu.appendChild(document.createElement("br"));
+        metinKutusu.appendChild(document.createTextNode(s));
+      });
 
       // Projenin kendi sayfasına bağlantı (bkz. tools/build.py → proje_sayfasi)
       var sayfa = modal.querySelector("[data-modal-sayfa]");
