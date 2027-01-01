@@ -127,7 +127,7 @@ def sayfa_basligi(cekirdek, sinir=62):
     için marka eki, sığdığı kadar uzun yazılır."""
     if len(cekirdek + f" — {MARKA}") <= sinir:
         return cekirdek + f" — {MARKA}"
-    if len(cekirdek + " — Fatma Kocaova") <= sinir + 8:
+    if len(cekirdek + " — Fatma Kocaova") <= sinir:
         return cekirdek + " — Fatma Kocaova"
     return cekirdek
 
