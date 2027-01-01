@@ -1445,6 +1445,11 @@ body.is-locked .site-header .logo__img--tersle,
   color: var(--muted);
 }
 
+/* Telefonda 11px okunmuyor; etiketler 13px'e çıkar. */
+@media (max-width: 700px) {
+  .tag-list li { font-size: var(--fs-sm); }
+}
+
 /* --------------------------------------------------------------------------
    10. Proje ızgarası
    -------------------------------------------------------------------------- */
